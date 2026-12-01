@@ -1,0 +1,11 @@
+{
+  "displayName": "Antigravity 채팅 관리자",
+  "description": "프로젝트 및 날짜별로 Antigravity 대화 기록을 관리하고 검색, 일괄 보관 및 일괄 삭제를 지원합니다.",
+  "view.title": "채팅 관리자",
+  "command.openPanel": "Chat Manager: 편집기 탭에서 열기",
+  "command.refresh": "Chat Manager: 목록 새로고침",
+  "command.switchLanguage": "Chat Manager: 표시 언어 전환",
+  "config.title": "Antigravity 채팅 관리자",
+  "config.language.description": "Chat Manager UI 표시 언어입니다. 기본값 \"auto\"는 IDE 표시 언어를 자동으로 따릅니다.",
+  "config.language.auto": "IDE 표시 언어 자동 따름"
+}

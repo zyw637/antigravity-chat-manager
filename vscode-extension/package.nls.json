@@ -1,0 +1,11 @@
+{
+  "displayName": "Antigravity Chat Manager",
+  "description": "Manage Antigravity conversations by project and date, with batch archive, batch delete, search, and quick open.",
+  "view.title": "Chat Manager",
+  "command.openPanel": "Chat Manager: Open in Editor Tab",
+  "command.refresh": "Chat Manager: Refresh",
+  "command.switchLanguage": "Chat Manager: Switch Language",
+  "config.title": "Antigravity Chat Manager",
+  "config.language.description": "Display language for Chat Manager UI. Defaults to \"auto\" (follows IDE display language).",
+  "config.language.auto": "Automatically follow the IDE display language"
+}

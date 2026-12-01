@@ -1,0 +1,11 @@
+{
+  "displayName": "Antigravity 對話管理器",
+  "description": "依專案與日期管理 Antigravity 對話記錄，支援搜尋、批次封存、批次刪除與快速開啟。",
+  "view.title": "對話管理器",
+  "command.openPanel": "Chat Manager: 在編輯器分頁中開啟",
+  "command.refresh": "Chat Manager: 重新整理清單",
+  "command.switchLanguage": "Chat Manager: 切換語言",
+  "config.title": "Antigravity 對話管理器",
+  "config.language.description": "Chat Manager 介面顯示語言。預設 \"auto\" 自動跟隨 IDE 顯示語言。",
+  "config.language.auto": "自動跟隨 IDE 顯示語言"
+}

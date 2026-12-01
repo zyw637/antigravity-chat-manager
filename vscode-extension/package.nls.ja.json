@@ -1,0 +1,11 @@
+{
+  "displayName": "Antigravity チャットマネージャー",
+  "description": "プロジェクトや日付ごとに Antigravity の会話履歴を管理し、検索・一括アーカイブ・一括削除ができます。",
+  "view.title": "チャットマネージャー",
+  "command.openPanel": "Chat Manager: エディタタブで開く",
+  "command.refresh": "Chat Manager: リストを更新",
+  "command.switchLanguage": "Chat Manager: 表示言語を切り替え",
+  "config.title": "Antigravity チャットマネージャー",
+  "config.language.description": "Chat Manager UI の表示言語。デフォルトの \"auto\" は IDE の表示言語に自動で合わせます。",
+  "config.language.auto": "IDE の表示言語に自動で合わせる"
+}

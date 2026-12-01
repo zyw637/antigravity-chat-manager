@@ -1,0 +1,58 @@
+name: Release to Open VSX & GitHub
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./vscode-extension/package.json').version")"
+          echo "Tag version: $TAG_VERSION, package.json version: $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag ($GITHUB_REF_NAME) does not match vscode-extension/package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+
+      - name: Run unit tests
+        run: node --test test/unit.test.mjs
+
+      - name: Package VSIX
+        working-directory: vscode-extension
+        run: npx --yes @vscode/vsce package --no-dependencies --out antigravity-chat-manager.vsix
+
+      - name: Publish to Open VSX
+        working-directory: vscode-extension
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::error::Missing OVSX_PAT secret. Create a token at https://open-vsx.org/user-settings/tokens and add it to GitHub repo Secrets."
+            exit 1
+          fi
+          npx --yes ovsx publish antigravity-chat-manager.vsix -p "$OVSX_PAT"
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "vscode-extension/antigravity-chat-manager.vsix" \
+            --title "Antigravity Chat Manager $GITHUB_REF_NAME" \
+            --generate-notes

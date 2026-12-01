@@ -1,0 +1,11 @@
+{
+  "displayName": "Antigravity Chat Manager",
+  "description": "Administra conversaciones de Antigravity por proyecto y fecha, con búsqueda, archivado y eliminación por lotes.",
+  "view.title": "Chat Manager",
+  "command.openPanel": "Chat Manager: Abrir en pestaña del editor",
+  "command.refresh": "Chat Manager: Actualizar lista",
+  "command.switchLanguage": "Chat Manager: Cambiar idioma",
+  "config.title": "Antigravity Chat Manager",
+  "config.language.description": "Idioma de la interfaz de Chat Manager. Por defecto \"auto\" sigue el idioma del IDE.",
+  "config.language.auto": "Seguir automáticamente el idioma del IDE"
+}

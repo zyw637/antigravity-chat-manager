@@ -1,0 +1,125 @@
+{
+  "name": "antigravity-chat-manager",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "1.0.0",
+  "publisher": "zyw637",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zyw637/antigravity-chat-manager.git"
+  },
+  "homepage": "https://github.com/zyw637/antigravity-chat-manager#readme",
+  "bugs": {
+    "url": "https://github.com/zyw637/antigravity-chat-manager/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "chat",
+    "conversations",
+    "history",
+    "session-manager",
+    "ai"
+  ],
+  "galleryBanner": {
+    "color": "#1E293B",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:antigravityChatManager.sidebarView",
+    "onCommand:antigravityChatManager.openPanel",
+    "onCommand:antigravityChatManager.switchLanguage"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "antigravity-chat-manager",
+          "title": "%view.title%",
+          "icon": "media/activity-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "antigravity-chat-manager": [
+        {
+          "type": "webview",
+          "id": "antigravityChatManager.sidebarView",
+          "name": "%view.title%"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "%config.title%",
+      "properties": {
+        "antigravityChatManager.language": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "en",
+            "zh-CN",
+            "zh-TW",
+            "ja",
+            "ko",
+            "es"
+          ],
+          "enumDescriptions": [
+            "%config.language.auto%",
+            "English",
+            "简体中文",
+            "繁體中文",
+            "日本語",
+            "한국어",
+            "Español"
+          ],
+          "description": "%config.language.description%"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "antigravityChatManager.openPanel",
+        "title": "%command.openPanel%",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "antigravityChatManager.refresh",
+        "title": "%command.refresh%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "antigravityChatManager.switchLanguage",
+        "title": "%command.switchLanguage%",
+        "icon": "$(globe)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "antigravityChatManager.refresh",
+          "when": "view == antigravityChatManager.sidebarView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "antigravityChatManager.openPanel",
+          "when": "view == antigravityChatManager.sidebarView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "antigravityChatManager.switchLanguage",
+          "when": "view == antigravityChatManager.sidebarView",
+          "group": "navigation@3"
+        }
+      ]
+    }
+  }
+}

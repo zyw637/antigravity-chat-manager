@@ -1,0 +1,10 @@
+{
+  "name": "chat-manager",
+  "displayName": "Chat Manager",
+  "description": "Manage Antigravity conversations by project and time, with batch archive, batch delete, and one-click open.",
+  "version": "1.0.0",
+  "author": "zyw637",
+  "homepage": "https://github.com/zyw637/antigravity-chat-manager",
+  "repository": "https://github.com/zyw637/antigravity-chat-manager",
+  "logo": "assets/logo.svg"
+}

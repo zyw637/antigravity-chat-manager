@@ -1,0 +1,13 @@
+# Build & distribution artifacts
+*.vsix
+*.zip
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Node
+node_modules/
+npm-debug.log*

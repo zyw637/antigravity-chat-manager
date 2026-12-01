@@ -1,0 +1,6 @@
+{
+  "name": "chat_manager",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Antigravity Chat Manager UI sidecar"
+}
