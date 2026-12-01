@@ -2,7 +2,24 @@
 
 [English](#english) | [简体中文](#简体中文)
 
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/zyw637/antigravity-chat-manager/main/docs/preview-main.jpg" alt="Antigravity Chat Manager Main View" width="320" />
+      <br />
+      <sub>Project tabs, time grouping &amp; quick actions</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="https://raw.githubusercontent.com/zyw637/antigravity-chat-manager/main/docs/preview-archived.png" alt="Antigravity Chat Manager Archived View" width="320" />
+      <br />
+      <sub>Archived conversations &amp; instant search</sub>
+    </td>
+  </tr>
+</table>
+
 ## English
+
+> Unofficial community extension for Google Antigravity IDE and Antigravity 2.0.
 
 A lightweight, zero-dependency conversation manager for **Google Antigravity IDE** and **Antigravity 2.0**. Browse, search, batch archive, and batch delete your chat history by project and date directly from the IDE sidebar.
 
