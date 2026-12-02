@@ -6,12 +6,12 @@
     root.ChatManagerI18n = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  const SUPPORTED_LOCALES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es'];
+  const SUPPORTED_LOCALES = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'es'];
 
   const LOCALE_LABELS = {
     en: 'English',
-    'zh-CN': '简体中文',
-    'zh-TW': '繁體中文',
+    'zh-Hans': '简体中文',
+    'zh-Hant': '繁體中文',
     ja: '日本語',
     ko: '한국어',
     es: 'Español',
@@ -67,7 +67,7 @@
       'badge.running': 'Running',
       'toast.openInPanel': 'Open conversation in Antigravity ({id})',
     },
-    'zh-CN': {
+    'zh-Hans': {
       'tab.all': '全部',
       'tab.noProject': '无项目',
       'group.today': '今天',
@@ -116,7 +116,7 @@
       'badge.running': '运行中',
       'toast.openInPanel': '请在 Antigravity 面板中打开会话 ({id})',
     },
-    'zh-TW': {
+    'zh-Hant': {
       'tab.all': '全部',
       'tab.noProject': '無專案',
       'group.today': '今天',
@@ -323,10 +323,10 @@
       code === 'zh-mo' ||
       code.startsWith('zh-hant')
     ) {
-      return 'zh-TW';
+      return 'zh-Hant';
     }
     if (code === 'zh' || code.startsWith('zh-')) {
-      return 'zh-CN';
+      return 'zh-Hans';
     }
     if (code === 'ja' || code.startsWith('ja-')) {
       return 'ja';
@@ -341,8 +341,11 @@
   }
 
   function resolveLocale(configured, envLanguage) {
-    if (configured && configured !== 'auto' && SUPPORTED_LOCALES.includes(configured)) {
-      return configured;
+    if (configured && configured !== 'auto') {
+      if (SUPPORTED_LOCALES.includes(configured)) {
+        return configured;
+      }
+      return normalizeEnvLocale(configured);
     }
     return normalizeEnvLocale(envLanguage);
   }

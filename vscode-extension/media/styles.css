@@ -162,40 +162,85 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--vscode-list-activeSelectionBackground, rgba(37, 99, 235, 0.16));
-  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
-  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.2));
+  gap: 6px 8px;
+  flex-wrap: wrap;
+  margin: 0 10px 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(
+    in srgb,
+    var(--vscode-focusBorder, #3b82f6) 9%,
+    var(--vscode-editorWidget-background, var(--vscode-sideBar-background))
+  );
+  color: var(--vscode-foreground);
+  border: 1px solid color-mix(
+    in srgb,
+    var(--vscode-focusBorder, #3b82f6) 28%,
+    var(--vscode-panel-border, rgba(128, 128, 128, 0.22))
+  );
+}
+
+.batch-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
-.batch-left, .batch-actions {
+.batch-actions {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .batch-count {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vscode-focusBorder, #3b82f6) 18%, transparent);
+  color: var(--vscode-textLink-foreground, var(--vscode-focusBorder, #60a5fa));
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .link-btn {
   border: none;
+  border-radius: 5px;
   background: transparent;
-  color: inherit;
-  text-decoration: underline;
+  color: var(--vscode-descriptionForeground, var(--vscode-foreground));
+  text-decoration: none;
   font: inherit;
   font-size: 11.5px;
-  padding: 1px 3px;
+  font-weight: 500;
+  padding: 2px 6px;
   cursor: pointer;
-  opacity: 0.9;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.link-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.18));
+  color: var(--vscode-foreground);
 }
 
 .btn {
-  padding: 3px 9px;
+  padding: 4px 10px;
+  border-radius: 6px;
   font-weight: 500;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.batch-icon-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .btn:disabled {
@@ -204,8 +249,25 @@ html, body {
 }
 
 .btn.danger {
-  background: var(--vscode-inputValidation-errorBorder, #d32f2f);
-  border-color: var(--vscode-inputValidation-errorBorder, #d32f2f);
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.batch-actions .btn.danger {
+  background: color-mix(in srgb, var(--vscode-errorForeground, #ef4444) 14%, transparent);
+  border-color: color-mix(in srgb, var(--vscode-errorForeground, #ef4444) 38%, transparent);
+  color: var(--vscode-errorForeground, #f87171);
+}
+
+.batch-actions .btn.danger:hover:not(:disabled) {
+  background: #dc2626;
+  border-color: #dc2626;
   color: #ffffff;
 }
 

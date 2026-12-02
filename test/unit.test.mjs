@@ -34,13 +34,13 @@ test('getTimeGroupKey classifies today, yesterday, day_before_yesterday, and 3+ 
   assert.equal(i18n.getTimeGroupKey(new Date(2026, 9, 1, 8, 0, 0).getTime(), now), 'three_days_ago');
 });
 
-test('formatRelativeTime outputs localized short labels for zh-CN and en', () => {
+test('formatRelativeTime outputs localized short labels for zh-Hans and en', () => {
   const now = new Date(2026, 10, 30, 12, 0, 0).getTime();
-  assert.equal(i18n.formatRelativeTime('zh-CN', now - 10 * 1000, now), '1分钟');
-  assert.equal(i18n.formatRelativeTime('zh-CN', now - 45 * 60 * 1000, now), '45分钟');
-  assert.equal(i18n.formatRelativeTime('zh-CN', now - 5 * 60 * 60 * 1000, now), '5小时');
-  assert.equal(i18n.formatRelativeTime('zh-CN', new Date(2026, 10, 29, 10, 0, 0).getTime(), now), '1天');
-  assert.equal(i18n.formatRelativeTime('zh-CN', new Date(2026, 10, 20, 10, 0, 0).getTime(), now), '10天');
+  assert.equal(i18n.formatRelativeTime('zh-Hans', now - 10 * 1000, now), '1分钟');
+  assert.equal(i18n.formatRelativeTime('zh-Hans', now - 45 * 60 * 1000, now), '45分钟');
+  assert.equal(i18n.formatRelativeTime('zh-Hans', now - 5 * 60 * 60 * 1000, now), '5小时');
+  assert.equal(i18n.formatRelativeTime('zh-Hans', new Date(2026, 10, 29, 10, 0, 0).getTime(), now), '1天');
+  assert.equal(i18n.formatRelativeTime('zh-Hans', new Date(2026, 10, 20, 10, 0, 0).getTime(), now), '10天');
 
   assert.equal(i18n.formatRelativeTime('en', now - 10 * 1000, now), '1m');
   assert.equal(i18n.formatRelativeTime('en', now - 5 * 60 * 60 * 1000, now), '5h');
@@ -319,7 +319,7 @@ test('LocalConversationStore lists, archives, unarchives, and deletes conversati
 });
 
 test('i18n supports 6 locales with complete keys, auto-detection, manual override, and interpolation', () => {
-  assert.deepEqual(i18n.SUPPORTED_LOCALES, ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'es']);
+  assert.deepEqual(i18n.SUPPORTED_LOCALES, ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'es']);
 
   const baseKeys = Object.keys(i18n.MESSAGES.en).sort();
   for (const locale of i18n.SUPPORTED_LOCALES) {
@@ -327,9 +327,11 @@ test('i18n supports 6 locales with complete keys, auto-detection, manual overrid
     assert.deepEqual(keys, baseKeys, `Missing or extra i18n keys in locale "${locale}"`);
   }
 
-  assert.equal(i18n.resolveLocale('auto', 'zh-cn'), 'zh-CN');
-  assert.equal(i18n.resolveLocale('auto', 'zh-HK'), 'zh-TW');
-  assert.equal(i18n.resolveLocale('auto', 'zh-Hant-TW'), 'zh-TW');
+  assert.equal(i18n.resolveLocale('auto', 'zh-cn'), 'zh-Hans');
+  assert.equal(i18n.resolveLocale('auto', 'zh-HK'), 'zh-Hant');
+  assert.equal(i18n.resolveLocale('auto', 'zh-Hant-TW'), 'zh-Hant');
+  assert.equal(i18n.resolveLocale('zh-CN', 'en-US'), 'zh-Hans');
+  assert.equal(i18n.resolveLocale('zh-TW', 'en-US'), 'zh-Hant');
   assert.equal(i18n.resolveLocale('auto', 'ja-JP'), 'ja');
   assert.equal(i18n.resolveLocale('auto', 'ko-KR'), 'ko');
   assert.equal(i18n.resolveLocale('auto', 'es-ES'), 'es');
@@ -337,7 +339,8 @@ test('i18n supports 6 locales with complete keys, auto-detection, manual overrid
   assert.equal(i18n.resolveLocale('ja', 'en-US'), 'ja');
 
   assert.equal(i18n.t('en', 'batch.selected', { count: 3 }), '3 selected');
-  assert.equal(i18n.t('zh-CN', 'batch.selected', { count: 3 }), '已选 3 项');
+  assert.equal(i18n.t('zh-Hans', 'batch.selected', { count: 3 }), '已选 3 项');
+  assert.equal(i18n.t('zh-Hant', 'batch.selected', { count: 3 }), '已選 3 項');
   assert.equal(i18n.t('ja', 'batch.selected', { count: 3 }), '3 件選択');
   assert.equal(i18n.t('ko', 'batch.selected', { count: 3 }), '3개 선택됨');
   assert.equal(i18n.t('es', 'batch.selected', { count: 3 }), '3 seleccionadas');

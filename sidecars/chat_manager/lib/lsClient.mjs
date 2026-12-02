@@ -24,15 +24,28 @@ export class ConversationServiceClient {
     }
 
     const url = `http://${address}${SERVICE_PREFIX}/${method}`;
-    const res = await this.fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Connect-Protocol-Version': '1',
-        'x-antigravity-csrf-token': csrfToken,
-      },
-      body: JSON.stringify(body),
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    let res;
+    try {
+      res = await this.fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Connect-Protocol-Version': '1',
+          'x-antigravity-csrf-token': csrfToken,
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        throw new Error(`${method} timed out after 15000ms (${address})`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
 
     const text = await res.text();
     let json = {};

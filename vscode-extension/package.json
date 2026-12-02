@@ -2,7 +2,7 @@
   "name": "antigravity-chat-manager",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "zyw637",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -66,13 +66,13 @@
           "enum": [
             "auto",
             "en",
-            "zh-CN",
-            "zh-TW",
+            "zh-Hans",
+            "zh-Hant",
             "ja",
             "ko",
             "es"
           ],
-          "enumDescriptions": [
+          "enumItemLabels": [
             "%config.language.auto%",
             "English",
             "简体中文",

@@ -122,10 +122,14 @@
     }
     bar.classList.remove('hidden');
     $('batch-count').textContent = t('batch.selected', { count });
-    $('batch-archive-btn').textContent = state.showArchived
+    const archiveLabel = state.showArchived
       ? t('batch.unarchiveCount', { count })
       : t('batch.archiveCount', { count });
-    $('batch-delete-btn').textContent = t('batch.deleteCount', { count });
+    const deleteLabel = t('batch.deleteCount', { count });
+    $('batch-archive-btn').title = archiveLabel;
+    $('batch-archive-btn').setAttribute('aria-label', archiveLabel);
+    $('batch-delete-btn').title = deleteLabel;
+    $('batch-delete-btn').setAttribute('aria-label', deleteLabel);
     $('batch-archive-btn').disabled = state.busy;
     $('batch-delete-btn').disabled = state.busy;
   }

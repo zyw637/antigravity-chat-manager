@@ -228,8 +228,17 @@ function buildWebviewHtml(webview, extensionUri, locale) {
           <button id="clear-select-btn" type="button" class="link-btn">${tr('action.clear')}</button>
         </div>
         <div class="batch-actions">
-          <button id="batch-archive-btn" type="button" class="btn secondary">${tr('action.archive')}</button>
-          <button id="batch-delete-btn" type="button" class="btn danger">${tr('action.delete')}</button>
+          <button id="batch-archive-btn" type="button" class="btn secondary batch-icon-btn" title="${tr('action.archive')}" aria-label="${tr('action.archive')}">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="2.5" width="12" height="3" rx="0.8"/>
+              <path d="M3 5.5v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-7M6.5 8.5h3"/>
+            </svg>
+          </button>
+          <button id="batch-delete-btn" type="button" class="btn danger batch-icon-btn" title="${tr('action.delete')}" aria-label="${tr('action.delete')}">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2.5 4.5h11M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M4.5 4.5l.6 8.5a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.5"/>
+            </svg>
+          </button>
         </div>
       </div>
     </header>
@@ -381,21 +390,20 @@ function activate(context) {
     }),
     vscode.commands.registerCommand('antigravityChatManager.switchLanguage', async () => {
       const currentConfig = getConfiguredLanguage();
+      const activeConfig = currentConfig === 'auto' ? 'auto' : i18n.resolveLocale(currentConfig, vscode.env.language);
       const currentLocale = getCurrentLocale();
       const autoResolved = i18n.resolveLocale('auto', vscode.env.language);
 
       const items = [
         {
-          label: `${currentConfig === 'auto' ? '$(check) ' : ''}${i18n.t(currentLocale, 'language.autoLabel')}`,
-          description: 'auto',
+          label: `${activeConfig === 'auto' ? '$(check) ' : ''}${i18n.t(currentLocale, 'language.autoLabel')}`,
           detail: i18n.t(currentLocale, 'language.autoDetail', {
             resolved: i18n.LOCALE_LABELS[autoResolved] || autoResolved,
           }),
           value: 'auto',
         },
         ...i18n.SUPPORTED_LOCALES.map((code) => ({
-          label: `${currentConfig === code ? '$(check) ' : ''}${i18n.LOCALE_LABELS[code]}`,
-          description: code,
+          label: `${activeConfig === code ? '$(check) ' : ''}${i18n.LOCALE_LABELS[code]}`,
           value: code,
         })),
       ];

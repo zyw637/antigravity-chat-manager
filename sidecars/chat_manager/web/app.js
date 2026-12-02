@@ -1,3 +1,4 @@
+(() => {
 const i18n = window.ChatManagerI18n;
 const ALL_TAB_ID = '__all__';
 const NO_PROJECT_ID = '__no_project__';
@@ -79,9 +80,18 @@ new MutationObserver(syncScheme).observe(document.documentElement, {
   attributeFilter: ['style'],
 });
 
-async function apiFetch(path, options = {}) {
+async function apiFetch(path, options = {}, timeoutMs = 15000) {
   const fetchFn = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch;
-  const res = await fetchFn(path, options);
+  let timer = 0;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Request timed out (${timeoutMs}ms): ${path}`)), timeoutMs);
+  });
+  let res;
+  try {
+    res = await Promise.race([fetchFn(path, options), timeoutPromise]);
+  } finally {
+    clearTimeout(timer);
+  }
   const text = await res.text();
   let json = {};
   if (text) {
@@ -204,10 +214,14 @@ function renderBatchBar(visibleItems) {
 
   bar.classList.remove('hidden');
   $('batch-count').textContent = t('batch.selected', { count });
-  $('batch-archive-btn').textContent = state.showArchived
+  const archiveLabel = state.showArchived
     ? t('batch.unarchiveCount', { count })
     : t('batch.archiveCount', { count });
-  $('batch-delete-btn').textContent = t('batch.deleteCount', { count });
+  const deleteLabel = t('batch.deleteCount', { count });
+  $('batch-archive-btn').title = archiveLabel;
+  $('batch-archive-btn').setAttribute('aria-label', archiveLabel);
+  $('batch-delete-btn').title = deleteLabel;
+  $('batch-delete-btn').setAttribute('aria-label', deleteLabel);
   $('batch-archive-btn').disabled = state.busy;
   $('batch-delete-btn').disabled = state.busy;
 }
@@ -570,5 +584,14 @@ $('group-list').addEventListener('click', (e) => {
   }
 });
 
-applyStaticLocale();
-loadConversations();
+try {
+  applyStaticLocale();
+  loadConversations();
+} catch (err) {
+  const statusEl = $('status-state');
+  if (statusEl) {
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = `Init failed: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+})();
