@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SidecarApp, Response } from 'sidecar_sdk';
@@ -9,6 +10,34 @@ import {
   listAllConversations,
 } from './lib/conversationOps.mjs';
 import { startBridgeServer } from './lib/bridgeServer.mjs';
+
+const SAFE_ID_RE = /^[a-zA-Z0-9_-]{4,128}$/;
+
+async function cleanupSummaryRowsBestEffort(ids) {
+  const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && SAFE_ID_RE.test(id)))];
+  if (validIds.length === 0) return;
+  const appDataDir = process.env.CHAT_MANAGER_DATA_DIR || process.env.ANTIGRAVITY_APP_DATA_DIR || join(homedir(), '.gemini', 'antigravity');
+  const dbPath = join(appDataDir, 'conversation_summaries.db');
+  if (!existsSync(dbPath)) return;
+  try {
+    const sqlite = await import('node:sqlite');
+    if (!sqlite?.DatabaseSync) return;
+    const db = new sqlite.DatabaseSync(dbPath);
+    try {
+      db.exec('PRAGMA busy_timeout = 5000;');
+      const stmt = db.prepare(
+        'DELETE FROM conversation_summaries WHERE conversation_id = ? OR parent_conversation_id = ?',
+      );
+      for (const id of validIds) {
+        stmt.run(id, id);
+      }
+    } finally {
+      db.close();
+    }
+  } catch {
+    // Best-effort cleanup; ignore if node:sqlite is unavailable or DB is locked
+  }
+}
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const client = new ConversationServiceClient();
@@ -69,6 +98,9 @@ const handlers = {
       return { status: 400, payload: { ok: false, error: 'No conversation IDs provided.' } };
     }
     const result = await batchDeleteConversations(client, ids);
+    if (result.succeeded?.length > 0) {
+      await cleanupSummaryRowsBestEffort(result.succeeded);
+    }
     return { status: 200, payload: { ok: true, ...result } };
   },
 };

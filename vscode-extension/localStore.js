@@ -23,6 +23,23 @@ function resolveDataDir(overrideDir) {
   return candidates[0];
 }
 
+function normalizeFolderUri(rawUri) {
+  if (typeof rawUri !== 'string') return '';
+  let uri = rawUri.trim();
+  if (!uri) return '';
+  try {
+    uri = decodeURIComponent(uri);
+  } catch {
+    // Keep original URI if percent-decoding fails
+  }
+  uri = uri.replace(/\\/g, '/');
+  uri = uri.replace(/^(file:\/\/\/)([a-zA-Z]):\//, (_, prefix, drive) => `${prefix}${drive.toLowerCase()}:/`);
+  if (uri.length > 1 && !/^file:\/\/\/[a-zA-Z]:\/$/.test(uri) && uri !== 'file:///') {
+    uri = uri.replace(/\/+$/, '');
+  }
+  return uri;
+}
+
 function resolveProjectsDir(overrideDir) {
   if (overrideDir) return overrideDir;
   if (process.env.CHAT_MANAGER_PROJECTS_DIR) return process.env.CHAT_MANAGER_PROJECTS_DIR;
@@ -70,6 +87,8 @@ function loadProjectInfo(projectsDir = resolveProjectsDir()) {
         for (const res of resources) {
           if (typeof res?.folderUri === 'string' && res.folderUri) {
             folderUriToProjectId.set(res.folderUri, id);
+            const normalized = normalizeFolderUri(res.folderUri);
+            if (normalized) folderUriToProjectId.set(normalized, id);
           }
         }
       }
@@ -209,7 +228,7 @@ function execSqliteCli(args) {
     execFile(
       'sqlite3',
       args,
-      { maxBuffer: 16 * 1024 * 1024, timeout: 8000 },
+      { maxBuffer: 16 * 1024 * 1024, timeout: 8000, windowsHide: true },
       (err, stdout) => {
         if (err) return reject(err);
         resolve(stdout);
@@ -242,17 +261,27 @@ async function querySummaryRows(summariesDbPath) {
   }
 }
 
-async function deleteSummaryRowBestEffort(summariesDbPath, conversationId) {
-  if (!summariesDbPath || !fs.existsSync(summariesDbPath) || !SAFE_ID_RE.test(conversationId)) return;
+async function deleteSummaryRowsBestEffort(summariesDbPath, conversationIds) {
+  if (!summariesDbPath || !fs.existsSync(summariesDbPath)) return 0;
+  const ids = [...new Set((Array.isArray(conversationIds) ? conversationIds : [conversationIds])
+    .filter((id) => typeof id === 'string' && SAFE_ID_RE.test(id)))];
+  if (ids.length === 0) return 0;
 
   try {
     const sqliteMod = require('node:sqlite');
     if (sqliteMod?.DatabaseSync) {
       const db = new sqliteMod.DatabaseSync(summariesDbPath);
       try {
-        db.exec('PRAGMA busy_timeout = 3000;');
-        db.prepare('DELETE FROM conversation_summaries WHERE conversation_id = ?').run(conversationId);
-        return;
+        db.exec('PRAGMA busy_timeout = 5000;');
+        const delStmt = db.prepare(
+          'DELETE FROM conversation_summaries WHERE conversation_id = ? OR parent_conversation_id = ?',
+        );
+        let removed = 0;
+        for (const id of ids) {
+          const info = delStmt.run(id, id);
+          removed += Number(info?.changes || 0);
+        }
+        return removed;
       } finally {
         db.close();
       }
@@ -262,16 +291,21 @@ async function deleteSummaryRowBestEffort(summariesDbPath, conversationId) {
   }
 
   try {
-    const escaped = conversationId.replace(/'/g, "''");
-    await execSqliteCli([
-      '-cmd',
-      '.timeout 3000',
-      summariesDbPath,
-      `DELETE FROM conversation_summaries WHERE conversation_id = '${escaped}';`,
-    ]);
+    const sql = ids
+      .map((id) => {
+        const escaped = id.replace(/'/g, "''");
+        return `DELETE FROM conversation_summaries WHERE conversation_id = '${escaped}' OR parent_conversation_id = '${escaped}';`;
+      })
+      .join(' ');
+    await execSqliteCli(['-cmd', '.timeout 5000', summariesDbPath, sql]);
+    return ids.length;
   } catch {
-    // Best effort: conversations/ deletion already hides the conversation
+    return 0;
   }
+}
+
+async function deleteSummaryRowBestEffort(summariesDbPath, conversationId) {
+  return deleteSummaryRowsBestEffort(summariesDbPath, [conversationId]);
 }
 
 function scanConversationFiles(conversationsDir) {
@@ -334,8 +368,13 @@ function inferProjectIdFromWorkspaces(workspaceUrisRaw, folderUriToProjectId) {
     uris = workspaceUrisRaw;
   }
   for (const uri of uris) {
-    if (typeof uri === 'string' && folderUriToProjectId.has(uri)) {
+    if (typeof uri !== 'string') continue;
+    if (folderUriToProjectId.has(uri)) {
       return folderUriToProjectId.get(uri);
+    }
+    const normalized = normalizeFolderUri(uri);
+    if (normalized && folderUriToProjectId.has(normalized)) {
+      return folderUriToProjectId.get(normalized);
     }
   }
   return '';
@@ -344,8 +383,109 @@ function inferProjectIdFromWorkspaces(workspaceUrisRaw, folderUriToProjectId) {
 function writeFileAtomic(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmpPath, content, 'utf-8');
-  fs.renameSync(tmpPath, filePath);
+  const isBuf = Buffer.isBuffer(content);
+  fs.writeFileSync(tmpPath, content, isBuf ? undefined : 'utf-8');
+  try {
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    // On Windows, replacing an existing file can throw EPERM/EBUSY/EEXIST
+    try {
+      fs.writeFileSync(filePath, content, isBuf ? undefined : 'utf-8');
+    } finally {
+      try {
+        fs.rmSync(tmpPath, { force: true });
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    if (!fs.existsSync(filePath)) throw err;
+  }
+}
+
+function readProtobufVarint(buf, offset) {
+  let result = 0;
+  let shift = 0;
+  let pos = offset;
+  while (pos < buf.length && shift <= 49) {
+    const byte = buf[pos++];
+    result += (byte & 0x7f) * 2 ** shift;
+    if ((byte & 0x80) === 0) return { value: result, next: pos };
+    shift += 7;
+  }
+  return null;
+}
+
+function extractSummaryProtoEntryId(entryBuf) {
+  const tagInfo = readProtobufVarint(entryBuf, 0);
+  if (!tagInfo || tagInfo.value >> 3 !== 1 || (tagInfo.value & 7) !== 2) return '';
+  const lenInfo = readProtobufVarint(entryBuf, tagInfo.next);
+  if (!lenInfo || lenInfo.next + lenInfo.value > entryBuf.length) return '';
+  const id = entryBuf.subarray(lenInfo.next, lenInfo.next + lenInfo.value).toString('utf-8');
+  return SAFE_ID_RE.test(id) ? id : '';
+}
+
+function pruneSummaryProtoEntries(protoPath, shouldRemoveId) {
+  if (!protoPath || !fs.existsSync(protoPath)) return { removedIds: [] };
+  let buf;
+  try {
+    buf = fs.readFileSync(protoPath);
+  } catch {
+    return { removedIds: [] };
+  }
+  if (!buf || buf.length === 0) return { removedIds: [] };
+
+  const keptSlices = [];
+  const removedIds = [];
+  let pos = 0;
+
+  while (pos < buf.length) {
+    const start = pos;
+    const tagInfo = readProtobufVarint(buf, pos);
+    if (!tagInfo) return { removedIds: [] };
+    const field = tagInfo.value >> 3;
+    const wire = tagInfo.value & 7;
+    pos = tagInfo.next;
+
+    if (wire === 0) {
+      const v = readProtobufVarint(buf, pos);
+      if (!v) return { removedIds: [] };
+      pos = v.next;
+      keptSlices.push(buf.subarray(start, pos));
+    } else if (wire === 1) {
+      if (pos + 8 > buf.length) return { removedIds: [] };
+      pos += 8;
+      keptSlices.push(buf.subarray(start, pos));
+    } else if (wire === 5) {
+      if (pos + 4 > buf.length) return { removedIds: [] };
+      pos += 4;
+      keptSlices.push(buf.subarray(start, pos));
+    } else if (wire === 2) {
+      const lenInfo = readProtobufVarint(buf, pos);
+      if (!lenInfo || lenInfo.next + lenInfo.value > buf.length) return { removedIds: [] };
+      const bodyStart = lenInfo.next;
+      const end = bodyStart + lenInfo.value;
+      pos = end;
+
+      if (field === 1) {
+        const entryId = extractSummaryProtoEntryId(buf.subarray(bodyStart, end));
+        if (entryId && shouldRemoveId(entryId)) {
+          removedIds.push(entryId);
+          continue;
+        }
+      }
+      keptSlices.push(buf.subarray(start, end));
+    } else {
+      return { removedIds: [] };
+    }
+  }
+
+  if (removedIds.length === 0) return { removedIds: [] };
+  try {
+    writeFileAtomic(protoPath, Buffer.concat(keptSlices));
+  } catch {
+    return { removedIds: [] };
+  }
+  return { removedIds };
 }
 
 class LocalConversationStore {
@@ -356,6 +496,7 @@ class LocalConversationStore {
     this.annotationsDir = path.join(this.dataDir, 'annotations');
     this.brainDir = path.join(this.dataDir, 'brain');
     this.summariesDbPath = path.join(this.dataDir, 'conversation_summaries.db');
+    this.summariesProtoPath = path.join(this.dataDir, 'agyhub_summaries_proto.pb');
   }
 
   async listConversations({ includeArchived = true } = {}) {
@@ -473,22 +614,92 @@ class LocalConversationStore {
     return { ok: true, source: 'local', archived: Boolean(archived), ...result };
   }
 
+  _removeConversationDiskArtifacts(id) {
+    if (!SAFE_ID_RE.test(id)) return;
+    const targets = [
+      path.join(this.conversationsDir, `${id}.db`),
+      path.join(this.conversationsDir, `${id}.db-wal`),
+      path.join(this.conversationsDir, `${id}.db-shm`),
+      path.join(this.conversationsDir, `${id}.pb`),
+      path.join(this.annotationsDir, `${id}.pbtxt`),
+    ];
+    for (const file of targets) {
+      fs.rmSync(file, { force: true });
+    }
+    fs.rmSync(path.join(this.brainDir, id), { recursive: true, force: true });
+  }
+
   async batchDelete(ids) {
-    const result = await this._runBatch(ids, async (id) => {
-      const targets = [
-        path.join(this.conversationsDir, `${id}.db`),
-        path.join(this.conversationsDir, `${id}.db-wal`),
-        path.join(this.conversationsDir, `${id}.db-shm`),
-        path.join(this.conversationsDir, `${id}.pb`),
-        path.join(this.annotationsDir, `${id}.pbtxt`),
-      ];
-      for (const file of targets) {
-        fs.rmSync(file, { force: true });
+    const summaryRows = await querySummaryRows(this.summariesDbPath);
+    const childrenByParent = new Map();
+    for (const row of summaryRows) {
+      if (row?.parent_conversation_id && row?.conversation_id) {
+        const list = childrenByParent.get(row.parent_conversation_id) || [];
+        list.push(row.conversation_id);
+        childrenByParent.set(row.parent_conversation_id, list);
       }
-      fs.rmSync(path.join(this.brainDir, id), { recursive: true, force: true });
-      await deleteSummaryRowBestEffort(this.summariesDbPath, id);
+    }
+
+    const result = await this._runBatch(ids, async (id) => {
+      const toRemove = [id];
+      const visited = new Set(toRemove);
+      for (let i = 0; i < toRemove.length; i++) {
+        const children = childrenByParent.get(toRemove[i]) || [];
+        for (const childId of children) {
+          if (!visited.has(childId) && SAFE_ID_RE.test(childId)) {
+            visited.add(childId);
+            toRemove.push(childId);
+          }
+        }
+      }
+      for (const targetId of toRemove) {
+        this._removeConversationDiskArtifacts(targetId);
+      }
+      await deleteSummaryRowsBestEffort(this.summariesDbPath, toRemove);
+      const removeSet = new Set(toRemove);
+      pruneSummaryProtoEntries(this.summariesProtoPath, (entryId) => removeSet.has(entryId));
     });
     return { ok: true, source: 'local', ...result };
+  }
+
+  async deleteSummaryRows(ids) {
+    const validIds = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && SAFE_ID_RE.test(id)))];
+    const removeSet = new Set(validIds);
+    pruneSummaryProtoEntries(this.summariesProtoPath, (entryId) => removeSet.has(entryId));
+    return deleteSummaryRowsBestEffort(this.summariesDbPath, validIds);
+  }
+
+  async pruneOrphanedSummaries() {
+    if (!fs.existsSync(this.conversationsDir)) {
+      return { prunedCount: 0, prunedIds: [] };
+    }
+    const diskFiles = scanConversationFiles(this.conversationsDir);
+    const runningIds = new Set();
+    const dbOrphanIds = [];
+    if (fs.existsSync(this.summariesDbPath)) {
+      const summaryRows = await querySummaryRows(this.summariesDbPath);
+      for (const row of summaryRows) {
+        const id = row?.conversation_id;
+        if (!id || !SAFE_ID_RE.test(id)) continue;
+        if (mapRunState(row?.status) === 'RUN_STATE_RUNNING') {
+          runningIds.add(id);
+          continue;
+        }
+        if (!diskFiles.has(id)) {
+          dbOrphanIds.push(id);
+        }
+      }
+      if (dbOrphanIds.length > 0) {
+        await deleteSummaryRowsBestEffort(this.summariesDbPath, dbOrphanIds);
+      }
+    }
+
+    const { removedIds: protoRemovedIds } = pruneSummaryProtoEntries(
+      this.summariesProtoPath,
+      (entryId) => !diskFiles.has(entryId) && !runningIds.has(entryId),
+    );
+    const allPruned = [...new Set([...dbOrphanIds, ...protoRemovedIds])];
+    return { prunedCount: allPruned.length, prunedIds: allPruned };
   }
 }
 
@@ -500,4 +711,7 @@ module.exports = {
   parseSqliteDateTime,
   loadProjectInfo,
   resolveDataDir,
+  normalizeFolderUri,
+  deleteSummaryRowsBestEffort,
+  pruneSummaryProtoEntries,
 };

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Added a clear notice in the delete confirmation modal when running in offline local mode (deletion only removes local files and does not sync to the cloud).
+- Automatically clean up orphaned ghost entries and child subagent records in local summary caches (`conversation_summaries.db` and `agyhub_summaries_proto.pb`) on refresh and delete.
+- Normalized Windows `file:///` drive-letter URIs and improved file-write fallback reliability on Windows.
+
 ## 1.0.2
 
 - Refined the batch selection bar with a cleaner rounded card style, pill selection counter, and compact icon-only Archive/Delete buttons with localized hover tooltips.

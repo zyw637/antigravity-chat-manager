@@ -24,6 +24,7 @@
     loading: false,
     busy: false,
     pendingDeleteIds: [],
+    dataSource: 'bridge',
     lastError: '',
   };
 
@@ -254,6 +255,16 @@
     const map = new Map(state.conversations.map((c) => [c.id, c]));
     const preview = ids.slice(0, 5).map((id) => map.get(id)?.title || id.slice(0, 8));
     $('modal-desc').textContent = t('modal.deleteDesc', { count: ids.length });
+    const noticeEl = $('modal-local-notice');
+    if (noticeEl) {
+      if (state.dataSource === 'local') {
+        noticeEl.textContent = t('modal.localDeleteNotice');
+        noticeEl.classList.remove('hidden');
+      } else {
+        noticeEl.textContent = '';
+        noticeEl.classList.add('hidden');
+      }
+    }
     $('modal-preview').innerHTML =
       preview.map((title) => `<li>${esc(title)}</li>`).join('') +
       (ids.length > 5 ? `<li>${esc(t('modal.moreCount', { count: ids.length }))}</li>` : '');
@@ -282,6 +293,7 @@
       state.lastError = '';
       $('refresh-btn').classList.remove('spinning');
       state.conversations = Array.isArray(msg.conversations) ? msg.conversations : [];
+      state.dataSource = msg.source === 'local' ? 'local' : 'bridge';
       render();
     } else if (msg.type === 'error') {
       state.loading = false;

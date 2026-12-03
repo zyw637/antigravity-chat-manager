@@ -252,6 +252,7 @@ function buildWebviewHtml(webview, extensionUri, locale) {
     <div class="modal-card">
       <h2 id="modal-title" class="modal-title">${tr('modal.deleteTitle')}</h2>
       <p id="modal-desc" class="modal-desc"></p>
+      <p id="modal-local-notice" class="modal-notice hidden"></p>
       <ul id="modal-preview" class="modal-preview"></ul>
       <div class="modal-footer">
         <button id="modal-cancel" type="button" class="btn secondary">${tr('modal.cancel')}</button>
@@ -279,7 +280,12 @@ function attachWebviewHandlers(webview, outputChannel, localStore) {
           outputChannel,
           'load',
         );
-        webview.postMessage({ type: 'conversations', conversations: res.conversations || [] });
+        localStore.pruneOrphanedSummaries().catch(() => {});
+        webview.postMessage({
+          type: 'conversations',
+          conversations: res.conversations || [],
+          source: res.source || 'bridge',
+        });
         return;
       }
 
@@ -304,6 +310,9 @@ function attachWebviewHandlers(webview, outputChannel, localStore) {
           outputChannel,
           'delete',
         );
+        if (Array.isArray(res?.succeeded) && res.succeeded.length > 0) {
+          localStore.deleteSummaryRows(res.succeeded).catch(() => {});
+        }
         webview.postMessage({ type: 'deleteResult', ...res });
         return;
       }

@@ -8,7 +8,9 @@ import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 const {
   LocalConversationStore,
+  normalizeFolderUri,
   parseAnnotationPbtxt,
+  pruneSummaryProtoEntries,
   updateArchivedInPbtxt,
 } = require('../vscode-extension/localStore.js');
 const i18n = require('../vscode-extension/media/i18n.js');
@@ -349,4 +351,109 @@ test('i18n supports 6 locales with complete keys, auto-detection, manual overrid
   const extI18n = readFileSync(new URL('../vscode-extension/media/i18n.js', import.meta.url), 'utf-8');
   const sidecarI18n = readFileSync(new URL('../sidecars/chat_manager/web/i18n.js', import.meta.url), 'utf-8');
   assert.equal(sidecarI18n, extI18n);
+});
+
+test('normalizeFolderUri handles Windows drive casing, percent-encoded colons, and trailing slashes', () => {
+  assert.equal(normalizeFolderUri('file:///H:/Projects/App/'), 'file:///h:/Projects/App');
+  assert.equal(normalizeFolderUri('file:///h%3A/Projects/App'), 'file:///h:/Projects/App');
+  assert.equal(normalizeFolderUri('file:///C:/'), 'file:///c:/');
+  assert.equal(normalizeFolderUri('file:///Users/dev/work/'), 'file:///Users/dev/work');
+});
+
+test('LocalConversationStore prunes orphaned ghost rows and removes child summary rows on delete', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const root = mkdtempSync(join(tmpdir(), 'cm-ghost-'));
+  try {
+    const dataDir = join(root, 'antigravity');
+    const convDir = join(dataDir, 'conversations');
+    const projectsDir = join(root, 'projects');
+    mkdirSync(convDir, { recursive: true });
+    mkdirSync(projectsDir, { recursive: true });
+
+    // Only conv-live exists on disk
+    writeFileSync(join(convDir, 'conv-live.db'), 'sqlite-placeholder');
+    writeFileSync(join(convDir, 'conv-del1.db'), 'sqlite-placeholder');
+
+    const dbPath = join(dataDir, 'conversation_summaries.db');
+    const db = new DatabaseSync(dbPath);
+    db.exec(`
+      CREATE TABLE conversation_summaries (
+        conversation_id TEXT PRIMARY KEY,
+        title TEXT,
+        preview TEXT,
+        project_id TEXT,
+        parent_conversation_id TEXT,
+        nesting_depth INTEGER,
+        status TEXT,
+        last_modified_time TEXT,
+        last_user_input_time TEXT,
+        workspace_uris TEXT
+      );
+    `);
+    const ins = db.prepare(
+      'INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    );
+    ins.run('conv-live', 'Live Chat', '', '', '', 0, 'CASCADE_RUN_STATUS_IDLE', '2026-12-03T01:00:00Z', '', '[]');
+    ins.run('conv-del1', 'Parent Chat', '', '', '', 0, 'CASCADE_RUN_STATUS_IDLE', '2026-12-03T01:00:00Z', '', '[]');
+    ins.run('conv-child', 'Subagent Chat', '', '', 'conv-del1', 1, 'CASCADE_RUN_STATUS_IDLE', '2026-12-03T01:00:00Z', '', '[]');
+    ins.run('conv-ghost', 'Ghost Chat', '', '', '', 0, 'CASCADE_RUN_STATUS_IDLE', '2026-12-02T01:00:00Z', '', '[]');
+    ins.run('conv-run', 'Running Chat', '', '', '', 0, 'CASCADE_RUN_STATUS_RUNNING', '2026-12-03T02:00:00Z', '', '[]');
+    db.close();
+
+    const store = new LocalConversationStore({ dataDir, projectsDir });
+
+    // batchDelete should remove both conv-del1 and its child row conv-child
+    await store.batchDelete(['conv-del1']);
+    // pruneOrphanedSummaries should remove conv-ghost but preserve conv-live and conv-run
+    const pruned = await store.pruneOrphanedSummaries();
+    assert.deepEqual(pruned.prunedIds, ['conv-ghost']);
+
+    const checkDb = new DatabaseSync(dbPath, { readOnly: true });
+    const remaining = checkDb.prepare('SELECT conversation_id FROM conversation_summaries ORDER BY conversation_id').all().map((r) => r.conversation_id);
+    checkDb.close();
+    assert.deepEqual(remaining, ['conv-live', 'conv-run']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('pruneSummaryProtoEntries removes ghost entries losslessly while preserving kept entry bytes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'cm-proto-'));
+  try {
+    const encodeVarint = (n) => {
+      const out = [];
+      let v = n;
+      while (v >= 0x80) {
+        out.push((v & 0x7f) | 0x80);
+        v >>>= 7;
+      }
+      out.push(v);
+      return Buffer.from(out);
+    };
+    const makeEntry = (id, payload) => {
+      const idBuf = Buffer.from(id, 'utf-8');
+      const valBuf = Buffer.from(payload, 'utf-8');
+      const inner = Buffer.concat([
+        Buffer.from([0x0a]),
+        encodeVarint(idBuf.length),
+        idBuf,
+        Buffer.from([0x12]),
+        encodeVarint(valBuf.length),
+        valBuf,
+      ]);
+      return Buffer.concat([Buffer.from([0x0a]), encodeVarint(inner.length), inner]);
+    };
+
+    const keep1 = makeEntry('conv-keep-1111', 'summary-one');
+    const ghost = makeEntry('conv-ghost-2222', 'stale-ghost');
+    const keep2 = makeEntry('conv-keep-3333', 'summary-three');
+    const protoPath = join(root, 'agyhub_summaries_proto.pb');
+    writeFileSync(protoPath, Buffer.concat([keep1, ghost, keep2]));
+
+    const res = pruneSummaryProtoEntries(protoPath, (id) => id === 'conv-ghost-2222');
+    assert.deepEqual(res.removedIds, ['conv-ghost-2222']);
+    assert.deepEqual(readFileSync(protoPath), Buffer.concat([keep1, keep2]));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
